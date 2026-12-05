@@ -1,0 +1,10 @@
+Copyright (c) 2026 SJ. All rights reserved.
+
+This software and its source code are the property of SJ.
+No part of it may be copied, modified, distributed or used to make
+other software without written permission from the owner.
+
+Third-party code included:
+- JSZip v3.10.1 (jszip.min.js) by Stuart Knightley and contributors,
+  used under the MIT License. Its copyright notice is kept at the top
+  of that file.

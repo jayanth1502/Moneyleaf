@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+  <!-- Moneyleaf · Copyright (c) 2026 SJ. All rights reserved. -->
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'"
+    />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="author" content="SJ" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Moneyleaf</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&display=swap"
+      rel="stylesheet"
+    />
+    <script src="jszip.min.js"></script>
+    <link rel="manifest" href="manifest.webmanifest" />
+    <meta name="theme-color" content="#0d2a23" />
+    <link rel="icon" href="icon-192.png" />
+    <link rel="apple-touch-icon" href="apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Moneyleaf" />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <div class="wrap">
+      <div class="top">
+        <h1>Moneyleaf</h1>
+        <div class="tools">
+          <button class="icon" id="srch" aria-label="Search all entries">
+            <svg
+              width="22"
+              height="22"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+            >
+              <circle cx="11" cy="11" r="7" />
+              <path d="M20 20l-4-4" />
+            </svg>
+          </button>
+          <button class="icon" id="yearBtn" aria-label="Year view">
+            <svg
+              width="22"
+              height="22"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+            >
+              <path d="M4 20h16M7 16v-5M12 16V6M17 16v-8" />
+            </svg>
+          </button>
+          <button class="icon" id="gear" aria-label="Categories, backup and settings">
+            <svg
+              width="22"
+              height="22"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+            >
+              <circle cx="12" cy="12" r="3" />
+              <path
+                d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"
+              />
+            </svg>
+          </button>
+        </div>
+      </div>
+      <nav class="spaces" id="spaces" aria-label="Spaces"></nav>
+      <div class="mnav">
+        <button id="prev" aria-label="Previous month">‹</button>
+        <b id="mlabel">…</b>
+        <button id="next" aria-label="Next month">›</button>
+      </div>
+      <section class="hero">
+        <div class="lbl" id="hlbl">Left this month</div>
+        <div class="big num" id="left">…</div>
+        <div class="meter"><i id="meter" style="width: 0"></i></div>
+        <div class="mtxt" id="mtxt"></div>
+        <div class="trio">
+          <button id="salBtn">
+            <small id="t1">Salary</small><span class="num" id="sal">Set</span>
+          </button>
+          <div><small id="t2">Added +</small><span class="num" id="inc">0</span></div>
+          <div><small id="t3">Spent −</small><span class="num" id="exp">0</span></div>
+        </div>
+      </section>
+      <button class="goal hide" id="goal"></button>
+      <p class="note" id="status"></p>
+      <div id="brk"></div>
+      <h2>Entries</h2>
+      <div id="list"></div>
+    </div>
+
+    <div class="dock">
+      <div>
+        <button class="minus" id="minus" aria-label="Add expense">
+          −<span id="mlab">Spent</span>
+        </button>
+        <button class="plus" id="plus" aria-label="Add money in">
+          +<span id="plab">Add</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="scrim" id="scrim">
+      <div class="sheet" id="sheet" role="dialog" aria-modal="true"></div>
+    </div>
+    <div class="toast" id="toast"><span id="tmsg"></span><button id="tundo">Undo</button></div>
+    <input
+      type="file"
+      id="file"
+      accept=".zip,.json,.csv,application/zip,application/json,text/csv"
+      class="hide"
+    />
+
+    <script src="app.js"></script>
+  </body>
+</html>
