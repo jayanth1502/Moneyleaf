@@ -6,13 +6,16 @@
  * Copyright (c) 2026 SJ. All rights reserved.
  */
 
-const CACHE = 'moneyleaf-v9';
+const CACHE = 'moneyleaf-v10';
 const FILES = [
   './',
   'index.html',
   'app.js',
   'style.css',
   'jszip.min.js',
+  'jspdf.min.js',
+  'jspdf-autotable.min.js',
+  'pdf-fonts.js',
   'manifest.webmanifest',
   'icon-192.png',
   'icon-512.png',

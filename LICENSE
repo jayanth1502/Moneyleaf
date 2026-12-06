@@ -8,3 +8,9 @@ Third-party code included:
 - JSZip v3.10.1 (jszip.min.js) by Stuart Knightley and contributors,
   used under the MIT License. Its copyright notice is kept at the top
   of that file.
+- jsPDF v2.5.1 (jspdf.min.js) by James Hall, yWorks GmbH and contributors,
+  used under the MIT License.
+- jsPDF-AutoTable v3.8.2 (jspdf-autotable.min.js) by Simon Bengtsson,
+  used under the MIT License.
+- DejaVu Sans fonts (inside pdf-fonts.js), free license:
+  https://dejavu-fonts.github.io/License.html

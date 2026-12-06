@@ -1008,3 +1008,23 @@ input:not([type]) {
     transition: none;
   }
 }
+
+/* PDF export */
+.pdfbtn {
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  border-radius: 10px;
+  font-weight: 600;
+  font-size: 14px;
+  color: var(--accink);
+}
+.xdates {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+#xgo:disabled {
+  cursor: default;
+}

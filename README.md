@@ -36,6 +36,10 @@ Made by **SJ** · © 2026
 - Light, dark or match the phone.
 - Works offline and installs to the home screen.
 
+**PDF reports**
+- Export a clean PDF for this month or any custom dates (with quick picks: last month, last 3 months, this year).
+- Includes totals, where it went, how you paid, and every entry, with page numbers.
+
 **Backup**
 - Download a .zip (everything) or a .csv (opens in Excel / Google Sheets).
 - Share the backup to WhatsApp or Drive.
@@ -58,6 +62,8 @@ Made by **SJ** · © 2026
 | `manifest.webmanifest` | App name and icons for installing |
 | `_headers` | Security headers (used by Netlify) |
 | `jszip.min.js` | Third-party library for .zip backups (MIT) |
+| `jspdf.min.js`, `jspdf-autotable.min.js` | Third-party libraries for PDF reports (MIT) |
+| `pdf-fonts.js` | Font for PDFs, so the ₹ sign prints correctly |
 
 ## Running it
 

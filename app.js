@@ -860,6 +860,7 @@
   <label for="ccur">Currency symbol</label><input id="ccur" maxlength="4" value="${escapeHtml(appData.cur)}" style="max-width:120px">
   <h2>Backup &amp; restore</h2>
   <div class="stack2">
+    <button class="btn" id="bpdf">Export PDF report</button>
     <button class="btn pk" id="bzip">Download backup (.zip)</button>
     <button class="btn" id="bcsv">Download as spreadsheet (.csv)</button>
     <button class="btn ${navigator.canShare ? '' : 'hide'}" id="bshare">Share backup to WhatsApp / Drive</button>
@@ -976,6 +977,7 @@
       render();
     };
     $('#bzip').onclick = downloadZip;
+    $('#bpdf').onclick = exportSheet;
     $('#bcsv').onclick = downloadCSV;
     $('#brest').onclick = () => $('#file').click();
     $('#bshare').onclick = shareZip;
@@ -1102,6 +1104,367 @@
       }
     });
     run();
+  }
+
+  // ---- PDF report ----
+  // The PDF tools are only loaded when someone exports, so the app stays fast.
+  function loadScript(src) {
+    return new Promise((resolve, reject) => {
+      if (document.querySelector(`script[data-src="${src}"]`)) return resolve();
+      const el = document.createElement('script');
+      el.src = src;
+      el.dataset.src = src;
+      el.onload = resolve;
+      el.onerror = () => reject(new Error('Could not load ' + src));
+      document.head.appendChild(el);
+    });
+  }
+  async function loadPdfTools() {
+    await loadScript('jspdf.min.js');
+    await loadScript('jspdf-autotable.min.js');
+    await loadScript('pdf-fonts.js');
+  }
+
+  // Entries (and salaries) of the active space between two dates, both included
+  function collectRange(from, to) {
+    const entries = [];
+    let salary = 0;
+    let salaryMonths = 0;
+    for (const [k, m] of Object.entries(activeSpace.months)) {
+      if (!isList() && m.salary != null && k >= from.slice(0, 7) && k <= to.slice(0, 7)) {
+        salary += m.salary;
+        salaryMonths++;
+      }
+      m.entries.forEach((e) => {
+        if (e.date >= from && e.date <= to) entries.push(e);
+      });
+    }
+    entries.sort((a, b) => a.date.localeCompare(b.date) || (a.t || 0) - (b.t || 0));
+    const inc = entries.filter((e) => e.type === 'inc').reduce((a, e) => a + e.amt, 0);
+    const exp = entries.filter((e) => e.type === 'exp').reduce((a, e) => a + e.amt, 0);
+    return { entries, salary, salaryMonths, inc, exp };
+  }
+
+  const fullDate = (s) => {
+    const [y, m, d] = s.split('-').map(Number);
+    return new Date(y, m - 1, d).toLocaleDateString('en-IN', {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+    });
+  };
+  function lastDayOf(k) {
+    const [y, m] = k.split('-').map(Number);
+    return k + '-' + pad(new Date(y, m, 0).getDate());
+  }
+
+  function exportSheet() {
+    let mode = 'month';
+    const t = today();
+    let from = cur + '-01';
+    let to = cur === t.slice(0, 7) ? t : lastDayOf(cur);
+    open(`${head('Export PDF report')}
+      <p class="note" style="margin-top:0">Space: <b>${escapeHtml(activeSpace.name)}</b></p>
+      <div class="seg" id="xmode"><button aria-pressed="true" data-m="month">${escapeHtml(mLabel(cur))}</button><button aria-pressed="false" data-m="custom">Custom dates</button></div>
+      <div id="xcustom" class="hide">
+        <div class="xdates"><div><label for="xfrom">From</label><input id="xfrom" type="date" value="${from}"></div>
+        <div><label for="xto">To</label><input id="xto" type="date" value="${to}"></div></div>
+        <div class="chips" style="margin-top:10px" id="xquick">
+          <button class="chip" data-q="last">Last month</button><button class="chip" data-q="3m">Last 3 months</button><button class="chip" data-q="year">This year</button>
+        </div>
+      </div>
+      <div class="box" id="xprev"></div>
+      <div class="acts"><button class="btn pk" id="xgo">Download PDF</button></div>`);
+    wireClose();
+
+    const preview = () => {
+      if (mode === 'month') {
+        from = cur + '-01';
+        to = lastDayOf(cur);
+      } else {
+        from = $('#xfrom').value || from;
+        to = $('#xto').value || to;
+      }
+      const bad = from > to;
+      const r = bad ? null : collectRange(from, to);
+      $('#xprev').innerHTML = bad
+        ? '<b>“From” must be before “To”.</b>'
+        : `<b>${escapeHtml(fullDate(from))} – ${escapeHtml(fullDate(to))}</b><br>${r.entries.length} entr${r.entries.length === 1 ? 'y' : 'ies'} · ${escapeHtml(labels().outV)} ${escapeHtml(money(r.exp))} · ${escapeHtml(labels().inV)} ${escapeHtml(money(r.inc))}`;
+      $('#xgo').disabled = bad || (!r.entries.length && !r.salary);
+      $('#xgo').style.opacity = $('#xgo').disabled ? 0.5 : 1;
+    };
+    preview();
+
+    $('#xmode').onclick = (ev) => {
+      const b = ev.target.closest('[data-m]');
+      if (!b) return;
+      mode = b.dataset.m;
+      $('#xmode')
+        .querySelectorAll('button')
+        .forEach((x) => x.setAttribute('aria-pressed', x === b));
+      $('#xcustom').classList.toggle('hide', mode !== 'custom');
+      preview();
+    };
+    $('#xfrom').onchange = preview;
+    $('#xto').onchange = preview;
+    $('#xquick').onclick = (ev) => {
+      const b = ev.target.closest('[data-q]');
+      if (!b) return;
+      const nowK = t.slice(0, 7);
+      if (b.dataset.q === 'last') {
+        const k = shift(nowK, -1);
+        $('#xfrom').value = k + '-01';
+        $('#xto').value = lastDayOf(k);
+      } else if (b.dataset.q === '3m') {
+        $('#xfrom').value = shift(nowK, -2) + '-01';
+        $('#xto').value = t;
+      } else {
+        $('#xfrom').value = t.slice(0, 4) + '-01-01';
+        $('#xto').value = t;
+      }
+      preview();
+    };
+    $('#xgo').onclick = async () => {
+      const btn = $('#xgo');
+      btn.textContent = 'Making your PDF…';
+      btn.disabled = true;
+      try {
+        await loadPdfTools();
+        const { blob, filename } = buildPdf(from, to, mode === 'month' ? mLabel(cur) : null);
+        downloadFile(filename, blob);
+        close();
+        toast('Saved ' + filename);
+      } catch (e) {
+        btn.textContent = 'Download PDF';
+        btn.disabled = false;
+        toast('Couldn’t make the PDF. Check your internet once, then try again.');
+      }
+    };
+  }
+
+  // The PDF font has Latin letters and ₹ only, so other characters are dropped
+  const pdfText = (s) =>
+    String(s ?? '')
+      .replace(/[^\x20-\x7E\xA0-\xFF₹€–—‘-”•…−]/g, '')
+      .trim();
+
+  function buildPdf(from, to, monthTitle) {
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF({ unit: 'pt', format: 'a4' });
+    const F = window.MONEYLEAF_FONTS;
+    doc.addFileToVFS('DejaVu.ttf', F.regular);
+    doc.addFont('DejaVu.ttf', 'DejaVu', 'normal');
+    doc.addFileToVFS('DejaVu-Bold.ttf', F.bold);
+    doc.addFont('DejaVu-Bold.ttf', 'DejaVu', 'bold');
+    doc.setFont('DejaVu', 'normal');
+
+    const W = doc.internal.pageSize.getWidth();
+    const M = 40;
+    const INK = [13, 31, 26];
+    const DARK = [13, 42, 35];
+    const GREEN = [10, 138, 92];
+    const RED = [200, 66, 59];
+    const MUTE = [90, 110, 104];
+    const list = isList();
+    const lb = labels();
+    const r = collectRange(from, to);
+    const period = monthTitle || `${fullDate(from)} – ${fullDate(to)}`;
+
+    // Header band
+    doc.setFillColor(...DARK);
+    doc.rect(0, 0, W, 96, 'F');
+    doc.setTextColor(255, 255, 255);
+    doc.setFont('DejaVu', 'bold');
+    doc.setFontSize(22);
+    doc.text('Moneyleaf', M, 44);
+    doc.setFont('DejaVu', 'normal');
+    doc.setFontSize(11);
+    doc.text(pdfText(`${activeSpace.name} · ${period}`), M, 68);
+    doc.setFontSize(9);
+    doc.setTextColor(190, 214, 205);
+    doc.text('Generated ' + fullDate(today()), W - M, 44, { align: 'right' });
+
+    // Summary boxes
+    const boxes = list
+      ? [
+          ['Added', r.inc, GREEN],
+          ['Taken out', r.exp, INK],
+          ['Net', r.inc - r.exp, r.inc - r.exp < 0 ? RED : GREEN],
+        ]
+      : [
+          [`Salary${r.salaryMonths > 1 ? ` (${r.salaryMonths} months)` : ''}`, r.salary, INK],
+          ['Money in', r.inc, GREEN],
+          ['Spent', r.exp, INK],
+          ['Left', r.salary + r.inc - r.exp, r.salary + r.inc - r.exp < 0 ? RED : GREEN],
+        ];
+    const gap = 10;
+    const bw = (W - 2 * M - gap * (boxes.length - 1)) / boxes.length;
+    let y = 120;
+    boxes.forEach(([label, val, col], i) => {
+      const x = M + i * (bw + gap);
+      doc.setFillColor(238, 246, 242);
+      doc.roundedRect(x, y, bw, 58, 8, 8, 'F');
+      doc.setFontSize(9);
+      doc.setTextColor(...MUTE);
+      doc.text(pdfText(label), x + 12, y + 20);
+      doc.setFont('DejaVu', 'bold');
+      doc.setFontSize(15);
+      doc.setTextColor(...col);
+      doc.text(pdfText(money(val)), x + 12, y + 42);
+      doc.setFont('DejaVu', 'normal');
+    });
+    y += 82;
+
+    const tableBase = {
+      margin: { left: M, right: M, bottom: 50 },
+      styles: {
+        font: 'DejaVu',
+        fontSize: 9.5,
+        cellPadding: 6,
+        textColor: INK,
+        lineColor: [211, 227, 221],
+        lineWidth: 0.5,
+      },
+      headStyles: { fillColor: DARK, textColor: [255, 255, 255], fontStyle: 'bold' },
+      alternateRowStyles: { fillColor: [246, 250, 248] },
+    };
+    const heading = (title) => {
+      if (y > doc.internal.pageSize.getHeight() - 120) {
+        doc.addPage();
+        y = 50;
+      }
+      doc.setFont('DejaVu', 'bold');
+      doc.setFontSize(13);
+      doc.setTextColor(...INK);
+      doc.text(title, M, y);
+      doc.setFont('DejaVu', 'normal');
+      y += 10;
+    };
+    const groupBy = (type, keyFn) => {
+      const o = {};
+      r.entries
+        .filter((e) => e.type === type)
+        .forEach((e) => {
+          const k = keyFn(e);
+          if (!o[k]) o[k] = { total: 0, count: 0 };
+          o[k].total += e.amt;
+          o[k].count++;
+        });
+      return Object.entries(o).sort((a, b) => b[1].total - a[1].total);
+    };
+    const pct = (v, t) => (t ? Math.round((v / t) * 100) + '%' : '–');
+    const groupTable = (title, rows, total) => {
+      if (!rows.length) return;
+      heading(title);
+      doc.autoTable({
+        ...tableBase,
+        startY: y,
+        head: [['Name', 'Entries', 'Amount', 'Share']],
+        body: rows.map(([k, v]) => [
+          pdfText(k),
+          v.count,
+          pdfText(money(v.total)),
+          pct(v.total, total),
+        ]),
+        foot: [['Total', rows.reduce((a, [, v]) => a + v.count, 0), pdfText(money(total)), '100%']],
+        footStyles: { fillColor: [238, 246, 242], textColor: INK, fontStyle: 'bold' },
+        didParseCell: (d) => {
+          if (d.section === 'foot' && d.column.index > 0) d.cell.styles.halign = 'right';
+        },
+        columnStyles: {
+          1: { halign: 'right', cellWidth: 60 },
+          2: { halign: 'right', cellWidth: 100 },
+          3: { halign: 'right', cellWidth: 60 },
+        },
+      });
+      y = doc.lastAutoTable.finalY + 26;
+    };
+
+    if (list) {
+      groupTable(
+        'Added by category',
+        groupBy('inc', (e) => e.cat),
+        r.inc,
+      );
+      groupTable(
+        'Taken out by category',
+        groupBy('exp', (e) => e.cat),
+        r.exp,
+      );
+    } else {
+      groupTable(
+        'Where it went',
+        groupBy('exp', (e) => e.cat),
+        r.exp,
+      );
+      groupTable(
+        'How you paid',
+        groupBy('exp', (e) => e.pay || 'Not set'),
+        r.exp,
+      );
+    }
+
+    const showPay = r.entries.some((e) => e.pay);
+    const amountCol = showPay ? 5 : 4;
+    heading(`All entries (${r.entries.length})`);
+    doc.autoTable({
+      ...tableBase,
+      startY: y,
+      head: [
+        showPay
+          ? ['Date', 'Type', 'Category', 'Note', 'Paid via', 'Amount']
+          : ['Date', 'Type', 'Category', 'Note', 'Amount'],
+      ],
+      body: r.entries.map((e) => [
+        fullDate(e.date),
+        e.type === 'inc' ? lb.inV : lb.outV,
+        pdfText(e.cat),
+        pdfText(e.reason),
+        ...(showPay ? [pdfText(e.pay || '')] : []),
+        (e.type === 'inc' ? '+' : '−') + pdfText(money(e.amt)),
+      ]),
+      columnStyles: {
+        0: { cellWidth: 78 },
+        1: { cellWidth: 58 },
+        5: { halign: 'right', cellWidth: 82 },
+      },
+      didParseCell: (d) => {
+        if (d.section === 'body' && d.column.index === amountCol) {
+          d.cell.styles.textColor = r.entries[d.row.index].type === 'inc' ? GREEN : INK;
+          d.cell.styles.fontStyle = 'bold';
+        }
+      },
+    });
+
+    // Footer on every page
+    const pages = doc.internal.getNumberOfPages();
+    const H = doc.internal.pageSize.getHeight();
+    for (let i = 1; i <= pages; i++) {
+      doc.setPage(i);
+      doc.setFontSize(8);
+      doc.setTextColor(...MUTE);
+      doc.text('Moneyleaf · © 2026 SJ', M, H - 24);
+      doc.text(`Page ${i} of ${pages}`, W - M, H - 24, { align: 'right' });
+    }
+
+    const slug = (s) =>
+      s
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-|-$/g, '') || 'space';
+    const filename = `moneyleaf-${slug(activeSpace.name)}-${monthTitle ? from.slice(0, 7) : from + '-to-' + to}.pdf`;
+    return { blob: doc.output('blob'), filename };
+  }
+
+  function downloadFile(filename, blob) {
+    const u = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = u;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(u), 4000);
   }
 
   // ---- Backup and restore ----
@@ -1467,6 +1830,7 @@
   $('#gear').onclick = () => settingsSheet();
   $('#yearBtn').onclick = () => yearSheet();
   $('#srch').onclick = searchSheet;
+  $('#pdfBtn').onclick = exportSheet;
   $('#spaces').addEventListener('click', (ev) => {
     const b = ev.target.closest('button');
     if (!b) return;
